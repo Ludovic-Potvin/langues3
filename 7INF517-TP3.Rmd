@@ -1,0 +1,193 @@
+---
+title: "7INF517 - Travail pratique 3"
+author: Vincent Arnaud (Université du Québec à Chicoutimi)
+date: 'Dernière mise à jour : `r format(Sys.time(), "%d %B, %Y")`'
+output:
+  html_document:
+    code_download: no
+    highlight: tango
+    number_sections: yes
+    theme: cerulean
+    toc: yes
+    toc_depth: 2
+    toc_float:
+      collapsed: yes
+      smooth_scroll: no
+    anchor_sections: false
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning=FALSE, message = FALSE, comment=NA, cache=FALSE, autodep=TRUE)
+```
+
+***
+
+# Objectif général
+
+L'objectif général de ce travail est de procéder à la fouille d'un ouvrage en langue française (autre que *Nana* de Zola) disponible sur le site web du projet [Gutenberg](https://www.gutenberg.org/) en réutilisant et adaptant les codes sources disponibles dans trois fichiers RMD et HTML rendant compte des analyses effectuées et des résultats obtenus (les deux premiers fichiers RMD et HTML sont d'ores et déjà disponibles sur *Moodle*). Dans chacun de ces fichiers, vous trouverez de nombreux commentaires concernant les différentes bibliothèques (*packages*) et fonctions utilisées.
+
+Pour répondre à cet objectif :
+
+- vous ne pouvez pas utiliser d'autres bibliothèques que celles déjà présentes dans les fichiers RMD et HTML analysés en classe (voir la liste ci-dessous)  
+- vous pouvez utiliser toutes les fonctions que vous souhaitez issues de ces bibliothèques  
+- vous pouvez créer vos propres fonctions si vous le souhaitez (3 fonctions maison sont d'ores et déjà indiquées)  
+
+# Étapes du travail et analyses attendues
+
+Dans le cadre de ce travail pratique **individuel**, il vous est demandé :
+
+a) d'importer dans `RStudio` l'ouvrage choisi avec la bibliothèque `gutenbergr`
+
+b) de procéder au nettoyage du texte de cet ouvrage au moyen d'au moins trois expressions régulières
+
+c) d'être en mesure de diviser le texte en fonction des chapitres présents dans l'ouvrage choisi
+
+d) À partir d'une base de données ne contenant que les mots pleins, soit les formes lexicales appartenant aux catégories grammaticales (`POS`) : nom commun (`NOUN`), nom propre (`PROPN`), verbe (`VERB`) et adjectif (`ADJ`), à l'exclusion des verbes dont le lemme est *avoir*, *être* et *faire* et des formes contenues dans les deux listes d'exclusion (*stop word lists*) utilisées en classe, il vous est demandé (**au choix**) de :
+
+- calculer la fréquence des mots pleins et de représenter les 10 mots pleins les plus fréquents pour tout l'ouvrage et pour chacun des chapitres sous forme de diagrammes en bâtons  
+- calculer la fréquence des lemmes des mots pleins et de représenter les 10 lemmes les plus fréquents pour tout l'ouvrage et pour chacun des chapitres sous forme de diagrammes en bâtons
+
+e) À partir d'une base de données excluant la ponctuation (`PUNCT`), les chiffres (`NUM`), les symboles (`SYM`) et la catégorie *autre* (`X`), il vous est demandé (**au choix**) de :
+
+- calculer la fréquence des cooccurrences contiguës des *tokens* étiquetés `NOUN` et `ADJ` à l'échelle des phrases, puis afficher les 20 cooccurrences ayant les fréquences les plus élevées dans le texte sous la forme d'un diagramme en bâtons  
+- calculer la fréquence des cooccurrences contiguës des *lemmes* étiquetés `NOUN` et `ADJ` à l'échelle des phrases, puis afficher les 50 cooccurrences ayant les fréquences les plus élevées dans le texte sous la forme réseau de lemmes
+
+f) À partir d'une base de données ne contenant que les mots pleins, soit les formes lexicales appartenant aux catégories grammaticales (`POS`) : nom commun (`NOUN`), nom propre (`PROPN`), verbe (`VERB`) et adjectif (`ADJ`), à l'exclusion des des verbes dont le lemme est *avoir*, *être* et *faire* et des formes contenues dans les deux listes d'exclusion (*stop word lists*) utilisées en classe, il vous est demandé de :
+
+- agréger cette base de données de façon à ce que sur chaque ligne soit indiquée un lemme et le nombre de fois où ce lemme apparaît (sa fréquence) dans chaque chapitre  
+- convertir cette base de données en une matrice document / terme (*document/term matrix*). Les lemmes dont la fréquence d'apparition est inférieure à 5 sont supprimés de cette matrice et seuls les 300 lemmes par chapitre les plus pertinents en fonction de la valeur TF-IDF sont conservés  
+- déterminer le nombre optimal *k* de *topics* présents dans l'ouvrage  
+- calculer l'allocation de Dirichlet latente (de l'anglais *Latent Dirichlet Allocation* ou LDA) en fonction du nombre optimal *k* défini ci-haut, de la méthode Gibbs et de la liste de paramètres utilisés en classe (*nstart, burnin, iter*...)  
+- afficher les 10 lemmes ayant la probabilité la plus élevée d'apparaître dans chaque *topic*  
+
+Les codes sources utilisés pour réaliser les 6 étapes et analyses précédentes devront être intégrés dans le présent fichier RMD. Il vous est demandé de respecter la syntaxe `R Markdown` et de remettre un document structuré comprenant au moins un titre par étape et analyse (voir l'exemple ci-dessous).
+
+Le nom des objets et le nombre de blocs de code utilisés (*chunks*) sont à votre convenance.
+
+# Modalités de remise
+
+Ce travail est individuel. Avant de l'envoyer au professeur, le présent fichier RMD devra être compilé au format HTML. Intitulé par défaut `7INF517-TP3.html`, ce document devra être renommé. Le nom de votre document final sera votre code permanent en minuscules. Ce document devra ensuite être envoyé depuis votre adresse de courriel UQAC (aucune autre adresse de courriel ne sera acceptée) à l'adresse courriel suivante : `vincent_arnaud@uqac.ca`. Le titre de votre message électronique devra nécessairement être : `7INF517 - travail pratique 3` (le tout en minuscules). Le non-respect de ces consignes entraînera une perte de points.
+
+Ce troisième et dernier travail pratique, comptant pour 23 % de la note finale, devra impérativement être envoyé le jeudi 11 décembre 2025 avant 10 heures (heure de Montréal, Canada)
+
+# Biliothèques et fonctions utilisées
+
+```{r, echo=FALSE}
+if (!require("gutenbergr")) install.packages("gutenbergr", dependencies=TRUE, clean=TRUE) # Functions to access Project Gutenberg
+if (!require("stringr")) install.packages("stringr") # Simple, Consistent Wrappers for Common String Operations 
+if (!require("udpipe")) install.packages("udpipe") # Many functions to do text mining
+if (!require("stopwords")) install.packages("stopwords") # Stop words lists
+if (!require("quanteda")) install.packages("quanteda") # More functions to do text mining
+if (!require("quanteda.textstats")) install.packages("quanteda.textstats", dependencies=TRUE, clean=TRUE) # More functions to do text mining
+if (!require("quanteda.textplots")) install.packages("quanteda.textplots", dependencies=TRUE, clean=TRUE) # More graphical functions to do text mining
+if (!require("syuzhet")) install.packages("syuzhet") # Functions to conduct sentiment analysis
+if (!require("textrank")) install.packages("textrank") # Functions to do text mining
+if (!require("topicmodels")) install.packages("topicmodels") # For topic modelling
+
+if (!require("devtools")) install.packages("devtools", dependencies=TRUE, clean=TRUE) # if you have not installed "devtools" package
+if (!require("ldatuning")) devtools::install_github("nikita-moor/ldatuning") 
+#if (!require("ldatuning")) install.packages("ldatuning", dependencies=TRUE, clean=TRUE) # Additional functions to do topic modelling
+
+if (!require("ggplot2")) install.packages("ggplot2") # Functions to draw nice graphics
+if (!require("ggwordcloud")) install.packages("ggwordcloud") # A Word Cloud Geom for ggplot2
+if (!require("igraph")) install.packages("igraph") # Functions to draw graph (with vertices and edges)
+if (!require("ggraph")) install.packages("ggraph") # Functions to draw graph (with vertices and edges)
+if (!require("reshape2")) install.packages("reshape2") # melt()
+if (!require("gridExtra")) install.packages("gridExtra")
+if (!require("knitr")) install.packages("knitr") # kable() 
+if (!require("kableExtra")) install.packages("kableExtra") # %>% with ktable()
+if (!require("parallel")) install.packages("parallel") # parallel computing with CRAN R
+if (!require("dplyr")) install.packages("dplyr", dependencies=TRUE, clean=TRUE) # New Grammar
+```
+
+```{r}
+library(gutenbergr)
+library(stringr)
+library(udpipe)
+library(stopwords)
+library(quanteda)
+library(quanteda.textstats)
+library(quanteda.textplots)
+library(syuzhet)
+library(textrank)
+library(topicmodels)
+library(ldatuning)
+library(ggplot2)
+library(ggwordcloud)
+library(igraph)
+library(ggraph)
+library(reshape2) 
+library(gridExtra)
+library(knitr) 
+library(kableExtra)
+library(parallel)
+library(dplyr)
+
+# Fonctions graphiques disponibles sur Github dgrtwo/drlib Source :
+# https://github.com/dgrtwo/drlib/blob/master/R/reorder_within.R
+
+reorder_within <- function(x, by, within, fun = mean, sep = "___", ...) {
+new_x <- paste(x, within, sep = sep)
+stats::reorder(new_x, by, FUN = fun)}
+
+scale_x_reordered <- function(..., sep = "___") {
+reg <- paste0(sep, ".+$")
+ggplot2::scale_x_discrete(labels = function(x) gsub(reg, "", x), ...)}
+
+# Fonction définissant l'opérateur "n'est pas" Source :
+# https://stackoverflow.com/a/5832544
+`%not in%` <- function (x, table) is.na(match(x, table, nomatch=NA_integer_))
+
+# Fonction permettant de représenter l'arbre de dépendances des phrases
+# d'un corpus analysé avec la bibliothèque udpipe
+# Source : http://www.bnosac.be/index.php/blog/93-dependency-parsing-with-udpipe
+arbre_dependances <- function(x, size = 3) {
+  stopifnot(is.data.frame(x) & all(c("sentence_id", "token_id", "head_token_id", "dep_rel",
+  "token_id", "token", "upos") %in% colnames(x)))
+  x <- x[!is.na(x$head_token_id),]
+  for (i in 1:length(unique(x$sentence_id))) {
+    y<-x[x$sentence_id == i,]
+    edges<-y[y$head_token_id != 0, c("token_id", "head_token_id", "dep_rel")]
+    edges$label <- edges$dep_rel
+    g <- invisible(graph_from_data_frame(edges,
+          vertices = y[, c("token_id", "token", "upos")],
+          directed = TRUE))
+    p <- ggraph(g, layout = "linear") +
+          geom_edge_arc(aes(label = dep_rel),
+                            vjust = -0.5,
+                            arrow = arrow(type = "closed",
+                            length = unit(2, "mm"), end = "first"),
+                        start_cap = circle(4, 'mm'),
+                        end_cap = circle(4, 'mm'),
+                        label_colour = "red",
+                        color="grey60",
+                        check_overlap = F,
+                        label_size = size) +
+                    geom_node_text(aes_(label = ~ paste(upos, token, sep="\n")),
+                                    check_overlap = F,
+                                    size=size) +
+                    labs(title = "Arbre de dépendances",
+                         subtitle = paste("Phrase", i, sep=" "), caption="Segmentation, catégorisation et relations de dépendances proposées automatiquement par la bibliothèque `udpipe`") +
+                    theme_graph(base_family="sans", base_size = 8, title_margin = 5, subtitle_margin = 5, plot_margin = margin(10, 10, 10, 10))
+    print(p)
+  }
+}
+
+```
+
+
+# Travail remis par :
+
+- Nom : 
+
+- Prénom :
+
+- Code permanent (matricule) :
+
+
+# Importation de l'ouvrage choisi
+
+```{r}
+# votre réponse
+```
+
