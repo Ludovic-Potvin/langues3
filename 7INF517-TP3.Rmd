@@ -1,7 +1,6 @@
 ---
 title: "7INF517 - Travail pratique 3"
 author: Vincent Arnaud (Université du Québec à Chicoutimi)
-date: 'Dernière mise à jour : `r format(Sys.time() "%d %B, %Y")`'
 output:
   html_document:
     code_download: no
@@ -207,7 +206,10 @@ bouquin <- bouquin %>% filter(!row_number() %in% ligne_vide)
 # Supprimer les symbols
 bouquin$text <- str_remove_all(bouquin$text, '[_“”,.!?;:]+')
 
-# Remplacer les longs tiret par des espaces
+# Supprimer les doubles tirets
+bouquin$text <- str_replace_all(bouquin$text, "--", " ")
+
+# Remplacer les longs tirets par des espaces
 bouquin$text <- str_replace_all(bouquin$text, "—", " ")
 
 # Mettre le texte en minuscule
@@ -244,56 +246,58 @@ bouquin$text <- str_replace_all(bouquin$text, "  ", " ")
 udpipe_download_model(language = "french-gsd")
 ud_model <- udpipe_load_model("french-gsd-ud-2.5-191206.udpipe")
 
-df.textes <- udpipe_annotate(object=ud_model, x=bouquin$text, doc_id=c(bouquin$chapitre), keep_acronyms=TRUE)
-df.textes <- as.data.frame(df.textes)
+df_textes <- udpipe_annotate(object=ud_model, x=bouquin$text, doc_id=c(bouquin$chapitre), keep_acronyms=TRUE)
+df_textes <- as.data.frame(df_textes)
+df_textes$doc_id <- as.numeric(df_textes$doc_id)
 ```
 
 ## Filtrage a partir de l'analyse morpho-syntaxique
 ```{r}
 # Garde seulement les mots pleins
-df.mots.pleins <- df.textes %>%
+df_mots_pleins <- df_textes %>%
 filter(upos =="POS" | upos =="NOUN" | upos =="PROPN" | upos =="VERB" | upos =="ADJ")
 
 # Retire les verbes avoir, faire et être
-df.mots.pleins <- df.mots.pleins %>%
+df_mots_pleins <- df_mots_pleins %>%
 filter(lemma !="avoir" & lemma !="être" & lemma !="faire")
 
 # Importation de deux listes d'exclusion (stop word lists)
-stop.liste1 <- stopwords(language = "fr", source = "snowball")
-stop.liste2 <- stopwords(language = "fr", source = "stopwords-iso")
+stop_liste1 <- stopwords(language = "fr", source = "snowball")
+stop_liste2 <- stopwords(language = "fr", source = "stopwords-iso")
 
-df.mots.pleins <- df.mots.pleins %>%
- filter(token %not in% stop.liste1 & token %not in% stop.liste2) 
+df_mots_pleins <- df_mots_pleins %>%
+ filter(token %not in% stop_liste1 & token %not in% stop_liste2) 
 ```
 
-## Fréquences des lemmes dans le texte et par paragraphe
+## Fréquences des lemmes dans tout l'ouvrage
 ```{r}
-df.lemmes <- document_term_frequencies(df.mots.pleins[, c("doc_id", "lemma")])
-```
-# Affichage
-```{r}
-nombre_lemme <- 10
-
-prob.lemmes.par.topic <-posterior(modele.lda)$terms %>%
-  t() %>%
-  as.data.frame() %>%
-  add_rownames(var = "lemme") # ajout de la colonne lemmes
-
-prob.lemmes.par.topic2 <- melt(prob.lemmes.par.topic, id.vars="lemme", variable.name = "topic", value.name = "beta")
-
-
-prob.lemmes.par.topic2 %>%
-  group_by(topic) %>%
-  arrange(desc(beta)) %>%
-  slice_head(n = nombre.lemmes.par.topic) %>%
-  ggplot(aes(reorder_within(lemme, beta, topic), beta, fill = factor(topic)), color=NA) +
-  geom_bar(stat="identity", position = position_dodge(width = 0.8), width=0.8,
-           show.legend = FALSE) +
-  facet_wrap(~ topic, scales = "free_y", nrow = 3) +
+df_mots_pleins %>%
+  pull(token) %>%
+  txt_freq() %>%
+  slice_head(n=10) %>%
+  ggplot(aes(x=reorder(key, freq), y=freq)) +
+  geom_col(fill='#B8BB26', color="white") +
   coord_flip() +
-  scale_x_reordered() + 
-  scale_y_continuous(breaks = seq(0, 0.7, 0.1)) +
-  labs(x = NULL, y = expression(beta),
-  title = "Lemmes ayant la probabilité la plus élevée\nd'apparaitre dans chacun des chapitres") +
-  theme(axis.text=element_text(size=6))
+  labs(x="Les 10 lemmes les plus fréquents dans l'ouvrage", y="Nombre d'occurrences") +
+  geom_text(aes(label=round(freq,2)), hjust=-0.1, size=3)
+```
+## Fréquences des lemmes par paragraphe
+```{r, fig.width=14, fig.height=14}
+frequences_lemmes_paragraphe <- document_term_frequencies(df_mots_pleins[, c("doc_id", "lemma")])
+
+frequences_lemmes_paragraphe %>%
+  group_by(doc_id) %>%
+  arrange(desc(freq), .by_group = TRUE) %>%
+  slice_head(n = 10) %>%
+  mutate(doc_id = as.numeric(doc_id)) %>%
+ggplot(aes(reorder_within(term, freq, doc_id), freq, fill = factor(doc_id))) +
+geom_col(position = position_dodge(width = 0.8), width=0.8, show.legend = FALSE) +
+facet_wrap(~ doc_id, scales = "free_y") +
+coord_flip() +
+scale_x_reordered() +
+labs(x = NULL, y = "Fréquence d'apparition",
+title = "10 lemmes les plus fréquents par chapitre") +
+theme(
+  axis.text=element_text(size=10)
+)
 ```
