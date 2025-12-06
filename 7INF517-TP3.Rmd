@@ -301,3 +301,27 @@ theme(
   axis.text=element_text(size=10)
 )
 ```
+
+# E. Fréquence contiguës des noms et adjectifs
+```{r}
+cooc_nomsp_adj <- cooccurrence(
+  x = df_mots_pleins$token, 
+  relevant = df_mots_pleins$upos %in% c("PROPN", "ADJ"), group = c("doc_id", "paragraph_id", "sentence_id"), order = TRUE, skipgram = 0)
+cooc_nomsp_adj$bigram <- paste(cooc_nomsp_adj$term1, cooc_nomsp_adj$term2, sep=" ")
+cooc_nomsp_adj <- data.frame(cooc_nomsp_adj)
+
+cooc_nomsp_adj_plot <- ggplot(head(cooc_nomsp_adj, n=20), aes(x=reorder(bigram, cooc), y=cooc)) +
+  geom_col(fill='darkseagreen4', color="white") +
+  coord_flip(ylim = c(0, max(cooc_nomsp_adj$cooc)*1.1)) +
+  labs(x="Les 20 plus fréquentes cooccurrences\nde noms propres et d'adjectifs", y="Nombre de cooccurrences") +
+  geom_text(aes(label=cooc), hjust=-0.5, size=3)
+print(cooc_nomsp_adj_plot)
+```
+
+# F. Topic modelling
+```{r}
+frequences_lemmes_paragraphe <- document_term_frequencies(df_mots_pleins[, c("doc_id", "lemma")])
+head(dtm_tfidf(dtm.lemmes), n=25)
+dtm.lemmes.reduit <- dtm_remove_lowfreq(dtm.lemmes, minfreq = 5)
+dtm.lemmes.reduit <- dtm_remove_tfidf(dtm.lemmes.reduit, top = 300)
+head(dtm_colsums(dtm.lemmes.reduit), 5)
