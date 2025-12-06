@@ -1,7 +1,7 @@
 ---
 title: "7INF517 - Travail pratique 3"
 author: Vincent Arnaud (Université du Québec à Chicoutimi)
-date: 'Dernière mise à jour : `r format(Sys.time(), "%d %B, %Y")`'
+date: 'Dernière mise à jour : `r format(Sys.time() "%d %B, %Y")`'
 output:
   html_document:
     code_download: no
@@ -178,16 +178,122 @@ arbre_dependances <- function(x, size = 3) {
 
 # Travail remis par :
 
-- Nom : 
+- Nom : Potvin
 
-- Prénom :
+- Prénom : Ludovic
 
-- Code permanent (matricule) :
+- Code permanent (matricule) : POTL15100200
 
 
-# Importation de l'ouvrage choisi
-
+# A. Importation de l'ouvrage choisi
 ```{r}
-# votre réponse
+# Gutenberg download is broken, using txt file instead
+# bouquin <- gutenberg_download(800, strip=TRUE, verbose=FALSE)
+text <- readLines("book.txt", encoding = "UTF-8")
+bouquin <- as.data.frame(text)
 ```
 
+# B Nettoyage du texte
+```{r}
+# Supprimer les lignes qui ne font pas partie du texte
+debut_livre = 146
+fin_livre = 9297
+bouquin <- bouquin %>% slice(debut_livre:fin_livre)
+
+# Enlever les lignes vides
+ligne_vide <- which(str_detect(bouquin$text, "^$"))
+bouquin <- bouquin %>% filter(!row_number() %in% ligne_vide)
+
+# Supprimer les symbols
+bouquin$text <- str_remove_all(bouquin$text, '[_“”,.!?;:]+')
+
+# Remplacer les longs tiret par des espaces
+bouquin$text <- str_replace_all(bouquin$text, "—", " ")
+
+# Mettre le texte en minuscule
+bouquin <- bouquin %>% mutate(text = tolower(text))
+```
+
+# C. Division du livre par chapitre
+```{r}
+# Trier les lignes par chapitre
+ids <- which(str_detect(bouquin$text, "^(x{0,3})(ix|iv|v?i{0,3}).$"))
+bouquin <- bouquin %>% mutate(chapitre = 0)
+
+for (i in 1:(length(ids)-1)) {
+  bouquin[ids[i]:(ids[i+1]-1),"chapitre"] <- i
+  bouquin[ids[length(ids)]:nrow(bouquin),"chapitre"] <- length(ids)
+}
+
+# Retirer les lignes de chapitre
+bouquin <- bouquin %>% filter(!row_number() %in% ids)
+
+# Rassembler en une ligne logique par chapitre
+bouquin <- bouquin %>%
+  group_by(chapitre) %>%
+  summarise(text = paste(text, collapse=" "))
+
+# Retirer les doubles espace
+bouquin$text <- str_replace_all(bouquin$text, "  ", " ")
+```
+
+# D. Calcule de fréquences 
+## Analyse morpho-syntaxique
+```{r}
+# Retirer le commentaire pour télécharger le modèle de langue
+udpipe_download_model(language = "french-gsd")
+ud_model <- udpipe_load_model("french-gsd-ud-2.5-191206.udpipe")
+
+df.textes <- udpipe_annotate(object=ud_model, x=bouquin$text, doc_id=c(bouquin$chapitre), keep_acronyms=TRUE)
+df.textes <- as.data.frame(df.textes)
+```
+
+## Filtrage a partir de l'analyse morpho-syntaxique
+```{r}
+# Garde seulement les mots pleins
+df.mots.pleins <- df.textes %>%
+filter(upos =="POS" | upos =="NOUN" | upos =="PROPN" | upos =="VERB" | upos =="ADJ")
+
+# Retire les verbes avoir, faire et être
+df.mots.pleins <- df.mots.pleins %>%
+filter(lemma !="avoir" & lemma !="être" & lemma !="faire")
+
+# Importation de deux listes d'exclusion (stop word lists)
+stop.liste1 <- stopwords(language = "fr", source = "snowball")
+stop.liste2 <- stopwords(language = "fr", source = "stopwords-iso")
+
+df.mots.pleins <- df.mots.pleins %>%
+ filter(token %not in% stop.liste1 & token %not in% stop.liste2) 
+```
+
+## Fréquences des lemmes dans le texte et par paragraphe
+```{r}
+df.lemmes <- document_term_frequencies(df.mots.pleins[, c("doc_id", "lemma")])
+```
+# Affichage
+```{r}
+nombre_lemme <- 10
+
+prob.lemmes.par.topic <-posterior(modele.lda)$terms %>%
+  t() %>%
+  as.data.frame() %>%
+  add_rownames(var = "lemme") # ajout de la colonne lemmes
+
+prob.lemmes.par.topic2 <- melt(prob.lemmes.par.topic, id.vars="lemme", variable.name = "topic", value.name = "beta")
+
+
+prob.lemmes.par.topic2 %>%
+  group_by(topic) %>%
+  arrange(desc(beta)) %>%
+  slice_head(n = nombre.lemmes.par.topic) %>%
+  ggplot(aes(reorder_within(lemme, beta, topic), beta, fill = factor(topic)), color=NA) +
+  geom_bar(stat="identity", position = position_dodge(width = 0.8), width=0.8,
+           show.legend = FALSE) +
+  facet_wrap(~ topic, scales = "free_y", nrow = 3) +
+  coord_flip() +
+  scale_x_reordered() + 
+  scale_y_continuous(breaks = seq(0, 0.7, 0.1)) +
+  labs(x = NULL, y = expression(beta),
+  title = "Lemmes ayant la probabilité la plus élevée\nd'apparaitre dans chacun des chapitres") +
+  theme(axis.text=element_text(size=6))
+```
